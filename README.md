@@ -1,4 +1,4 @@
-# Spatial Scaffolding for Future of Text / Sloan grant on auhoring in XR, Quarter 1
+# Spatial Scaffolding for Future of Text / Sloan grant on auhoring in XR, Quarter 2
 
 Building on https://git.benetou.fr/utopiah/text-code-xr-engine this environment aims at authoring academic text in XR, specifically VR first.
 
