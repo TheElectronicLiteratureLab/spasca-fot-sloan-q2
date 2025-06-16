@@ -8,8 +8,17 @@ generalize showGestureDebug to any joint, not just thumb-tip of right hand
 
 */
 
+// consider which gestures are more inclusive, more minimalist to be more accessible
+
 targetGesture = {"microgesture":{"type":"glyph","action":"Extension","context":["Contact","Air"],"parameters":{"pressure":{"start":null,"end":null,"type":"no_end"},"amplitude":{"start":null,"end":null,"type":"no_end"},"time":{"start":null,"end":null,"leftType":"none","rightType":"bigger"}},"actuator":[["thumb"]],"phalanx":[]}}
 // supports both hands
+
+otherTargetGesture = {"microgesture":{"type":"seq","quantificators":{"x":[[["thumb"],["index"],["middle"],["ring"],["pinky"]],[["thumb"],["index"],["middle"],["ring"],["pinky"]]],"y":[]},"seq":{"type":"and","operands":[{"type":"glyph","action":"Any","context":["Air","Contact"],"parameters":{"pressure":{"start":null,"end":null,"type":"no_end"},"amplitude":{"start":null,"end":null,"type":"no_end"},"time":{"start":null,"end":null,"leftType":"none","rightType":"bigger"}},"actuator":[["x0"]],"contact":{"type":"contact","action":"Contact","parameters":{"pressure":{"start":null,"end":null,"type":"no_end"},"amplitude":{"start":null,"end":null,"type":"no_end"},"time":{"start":null,"end":null,"leftType":"none","rightType":"bigger"}},"actuator":[["x1"]]},"phalanx":[]},{"type":"glyph","action":"Any","context":["Air","Contact"],"parameters":{"pressure":{"start":null,"end":null,"type":"no_end"},"amplitude":{"start":null,"end":null,"type":"no_end"},"time":{"start":null,"end":null,"leftType":"none","rightType":"bigger"}},"actuator":[["x1"]],"contact":{"type":"contact","action":"Contact","parameters":{"pressure":{"start":null,"end":null,"type":"no_end"},"amplitude":{"start":null,"end":null,"type":"no_end"},"time":{"start":null,"end":null,"leftType":"none","rightType":"bigger"}},"actuator":[["x0"]]},"phalanx":[]}]}}}
+// name = closed gap touch
+// text description = Press the specified fingers together.
+// different from "finger pinch" which is just between thumb and another finger, at specified locations
+
+// from https://lig-microglyph.imag.fr
 
 const fingersNames = ["index-finger", "middle-finger", "ring-finger", "pinky-finger","thumb"]
 const tips = fingersNames.map( f => f+"-tip" )
@@ -113,6 +122,212 @@ function drawPoints(points){
 	//console.log( el.src ) // works but does not update
 	return el
 }
+
+// gesture(s) to detect, callback on detection, by default debugging via console or new debuggraph
+	// should also emit event
+
+	// might need some form of hierarchy, so that composable gestures don't overlap or re-use components from other gestures
+		// e.g. if there is a fingertip to metacarpal gesture for the index, don't re-write the same for the little finger
+			// same for other hand, i.e. left vs right
+		// could be computationally interesting too, e.g. stop checking for a gesture if part of it failed already, e.g. stop checking for a gesture if part of it failed already
+
+
+AFRAME.registerComponent('cube-pull', {
+  init: function () {
+	this.tick = AFRAME.utils.throttleTick(this.tick, 50, this);
+  },
+  tick: function (t, dt) {
+	const myScene = AFRAME.scenes[0].object3D
+	if (!myScene.getObjectByName("l_handMeshNode") ) return
+	const wrist = myScene.getObjectByName("r_handMeshNode").parent.getObjectByName("wrist")
+	let sum = Math.abs(wrist.rotation.y) + Math.abs(wrist.rotation.y) + Math.abs(wrist.rotation.z) 
+	console.log( sum )
+	if ( sum < .3 ) cubetest.setAttribute("position", AFRAME.utils.coordinates.stringify( wrist.position ) ) // doesn't look good, cube on wrist is moving quite a bit too
+		// could emit event too
+	// could check if all joints have close to 0 rotation on ...
+		// are roughly on the same y-plane of the wrist (facing up or down)
+   }
+})
+
+AFRAME.registerComponent('verticalflatpalmrighthand', {
+  schema: {
+  	command: {type: 'string'},
+  },
+  init: function () {
+	this.tick = AFRAME.utils.throttleTick(this.tick, 50, this);
+	window.lastGesture = Date.now() // to initialize
+  },
+  tick: function (t, dt) {
+	const myScene = AFRAME.scenes[0].object3D
+	if (!myScene.getObjectByName("l_handMeshNode") ) return
+	const wrist = myScene.getObjectByName("r_handMeshNode").parent.getObjectByName("wrist")
+	let sum = Math.abs(wrist.rotation.y) + Math.abs(wrist.rotation.y) + Math.abs(wrist.rotation.z) 
+	console.log( sum )
+	//document.querySelector('[isoterminal]').emit("send", [sum + (window.lastGesture+1000>now)]) // +"\n"]) // problematic for special commands
+		//document.querySelector('[isoterminal]').emit("send", ["\n"]) // kind of horizontal
+	if ( sum < .3 ) {
+		// spams the terminal
+		// could emit event too
+		let now = Date.now()
+		if ( now - window.lastGesture > 1000 ){
+			document.querySelector('[isoterminal]').emit("send", [this.data.command]) // +"\n"]) // problematic for special commands
+			window.lastGesture = now
+			AFRAME.scenes[0].emit('gesture', {date:now, type:'vertical flat palm', value:sum})
+		}
+		// no event if inhibited due to refractory period
+	}
+	if ( sum > 1 ) {
+		let now = Date.now()
+		if ( now - window.lastGesture > 1000 ){
+			document.querySelector('[isoterminal]').emit("send", ["\n"]) // kind of horizontal
+			window.lastGesture = now
+			AFRAME.scenes[0].emit('gesture', {date:now, type:'horizontal flat palm', value:sum})
+		}
+		// no event if inhibited due to refractory period
+	}
+	// could check if all joints have close to 0 rotation on ...
+		// are roughly on the same y-plane of the wrist (facing up or down)
+   }
+})
+
+AFRAME.registerComponent('gestures', {
+  init: function () {
+	this.tick = AFRAME.utils.throttleTick(this.tick, 50, this);
+	// maybe every 50ms is too often, or not often enough, to check
+  },
+  // consider also tock, cf https://aframe.io/docs/1.7.0/core/component.html#before-after
+  tick: function (t, dt) {
+	// consider here the order or hierarchy
+		// optimisation? reconciliation? cascading?
+
+	// example of context, e.g. using  distance of wrist to a target object, or time, or any other condition
+
+	// could be defined else as long as it respect a specific format, like filters/converters/etc
+		// starting with emiting an event, e.g.
+		// AFRAME.scenes[0].emit('gesture', {date:now, type:'horizontal flat palm', value:sum})
+		// or context (unsure if truly has to be separated)
+		// AFRAME.scenes[0].emit('gesturecontext', {date:now, type:'right wrist in volume of target' })
+
+	// detect gesture A
+		// emit event
+	// detect gesture B
+		// emit event
+	// detect gesture C
+		// emit event
+  },
+})
+
+AFRAME.registerComponent('gesture-listneres', {
+	events: {
+		gesture : function (event) {
+			console.log( 'gesture captured:', event.detail )
+		},
+		gesturecontext : function (event) {
+			console.log( 'gesture context captured:', event.detail )
+		}
+	}
+})
+
+AFRAME.registerComponent('positional-context', {
+  schema: {
+    target: {type: 'selector'},
+    attribute: {type: 'string'},
+    value: {type: 'string'},
+    threshold: {type: 'float'}
+  },
+  init: function () {
+	this.tick = AFRAME.utils.throttleTick(this.tick, 500, this);
+  },
+  tick: function (t, dt) {
+	const myScene = AFRAME.scenes[0].object3D
+	if (!myScene.getObjectByName("l_handMeshNode") ) return
+	const wrist = myScene.getObjectByName("r_handMeshNode").parent.getObjectByName("wrist").position
+	// console.log ( this.data.target.object3D.position, this.data.threshold, wrist.distanceTo( this.data.target.object3D.position ) < this.data.threshold )
+	if ( wrist.distanceTo( this.data.target.object3D.position ) < this.data.threshold ){
+		// could emit event too
+		AFRAME.scenes[0].setAttribute(this.data.attribute, "command:"+ this.data.value)
+		// wrong... this should still delegate instead to a gesture (or gestures) that would THEN conditionally pass the command
+		AFRAME.scenes[0].emit('gesturecontext', {date:now, type:'right wrist in volume of target' })
+		// could be used to check for enter/leave based on previous state until now
+	} else {
+		AFRAME.scenes[0].removeAttribute(this.data.attribute)
+	}
+   }
+})
+
+setTimeout( _ => {
+	// username based to isolate testing
+        if (username && username == "cubepull") {
+		AFRAME.scenes[0].setAttribute("cube-pull", "")
+	}
+	// multi-users as multi-gestures?
+
+	// cascading gestures
+
+	console.log ( window.location, window.location.search.includes("xrsh") )
+	//if ( window.location.search.includes("xrsh") ) {
+	if ( window.location.host.includes("fabien.benetou.fr") ) {
+	// URL modified by XRSH
+        // if (username && username == "xrsh") {
+		let el = document.createElement("a-sphere")
+		el.id = "contextsphere"
+		el.setAttribute("radius", "0.3") // fails on .3 or 0.3
+		//el.setAttribute("scale", "0.3)
+		el.setAttribute("wireframe", "true")
+		el.setAttribute("position", "0 1.4 -1")
+		AFRAME.scenes[0].appendChild(el)
+
+console.log( 1337 )
+		let cube = document.createElement("a-box")
+                cube.setAttribute("target", "") // no effect, probably over written by XRSH
+                cube.setAttribute("color", "green")
+                cube.id = "cubetest"
+		cube.setAttribute("scale", ".1 .1 .1")
+		cube.setAttribute("position", "0 1.4 -1")
+		AFRAME.scenes[0].appendChild(cube)
+
+		AFRAME.scenes[0].setAttribute("positional-context", "target:#contextsphere; threshold:0.3; attribute:verticalflatpalmrighthand; value: ls -l\\n;")
+
+		AFRAME.scenes[0].setAttribute('gesture-listneres','')
+		// gesture to 
+			// go back in history (then down again)
+			// to execute
+		/*
+			// enter
+			document.querySelector('[isoterminal]').emit("send", ["\n"])
+
+			// arrow keyup
+			document.querySelector('[isoterminal]').emit("send", ["\x1b[A"])
+
+			// arrow keydown
+			document.querySelector('[isoterminal]').emit("send", ["\x1b[B"]) 
+		*/
+
+	}
+		// that can also be visible, e.g. wireframe
+        if (username && username == "cubepullwithincontext") {
+
+                let cube = addCubeWithAnimations()
+                cube.setAttribute("target", "")
+                //cube.setAttribute("visible", "false")
+
+		el = document.createElement("a-sphere")
+		el.id = "contextsphere"
+		el.setAttribute("radius", .3)
+		el.setAttribute("wireframe", "true")
+		el.setAttribute("position", "0 1.4 -1")
+		AFRAME.scenes[0].appendChild(el)
+
+		AFRAME.scenes[0].setAttribute("positional-context", "target:#contextsphere; threshold:0.3; attribute:cube-pull;")
+	}
+		// that can also be visible, e.g. wireframe
+
+		// could do so with example of index finger tip within range of targets, if so make a visual change
+			// on within cube, off if outside of it
+				// could change the cube color to show the difference too
+
+	// try perf on Quest1
+}, 1000 )
 
 // should be a component instead...
 setTimeout( _ => {

@@ -8,11 +8,14 @@ function filterTextModifications( contentFilename ){
                 console.log('it is an modification scheme', contentFilename)
                 console.log('try to pass it to parametersViaURL(data)')
 		fetch( contentFilename ).then( r => r.text() ).then( txt => {
-			console.log(txt.split(/$\n/).map(l=>{
+			let jsonFromSRT = txt.split(/$\n/).map(l=>{
 				let subItem = l.split('\n')
 				let timings = subItem[1].split(' --> ')
 				return { id:Number(subItem[0]), timingStart:timings[0], timingEnd:timings[1], text:subItem[2] }
-			} ))
+			} )
+			console.log( jsonFromSRT )
+			addNewNote( jsonFromSRT.map( i => i.text).join('\n') )
+			// could instead delegate that later as event
 		})
         }
         applyNextFilter( contentFilename )

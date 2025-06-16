@@ -11,6 +11,7 @@ var selectionBox = new THREE.BoxHelper( bbox.object3D, 0x0000ff);
 var groupHelpers = []
 var primaryPinchStarted = false
 var wristShortcut = "jxr switchToWireframe()"
+var otherWristShortcut = "jxr console.log('hi from other wrist)"
 var selectionPinchMode = false
 var groupingMode = false
 var hudTextEl // should instead rely on the #typinghud selector in most cases
@@ -63,10 +64,11 @@ function getClosestTargetElement( pos, threshold=0.05 ){ // 10x lower threshold 
 	// assumes both hands have the same (single) parent, if any
 	let parentPos = document.getElementById('rig').getAttribute('position')
 	pos.add( parentPos )
-	console.log( "from getClosestTargetElements, pos:", pos ) // relative pos, should thus remove rig position, even though it makes assumptions
+	console.log( "from getClosestTargetElement, pinch pos:", pos ) // relative pos, should thus remove rig position, even though it makes assumptions
 	
 	const matches = getClosestTargetElements( pos, threshold)
 	if (matches.length > 0) res = matches[0].el
+	console.log( "from getClosestTargetElements, res:", res, 'among', matches ) 
 	return res
 }
 
@@ -227,10 +229,15 @@ AFRAME.registerComponent('pinchprimary', { // currently only 1 hand, the right o
 			selectedElement.object3D.rotation.copy( v )
 			selectedElement.object3D.rotateY(1)
 			selectedElement.object3D.rotateZ(-1.5)
+			// could check if hands are flipped when rightHand has attribute different
+  			if ( rightHand.getAttribute("hand-tracking-controls").hand == "left" ){
+				selectedElement.object3D.rotateY(-2)
+				selectedElement.object3D.rotateZ(3)
+			}
 		}
 		if (selectedElement) selectedElement.emit("moved")
 		AFRAME.scenes[0].object3D.getObjectByName("r_handMeshNode").material.wireframe = true
-		// doesn't allow hand switching
+		// doesn't allow hand switching, should query via AFrame element instead
 	});
 	this.el.addEventListener('pinchstarted', function (event) {
 		primaryPinchStarted = true
@@ -705,7 +712,7 @@ AFRAME.registerComponent('start-on-press-other', {
                 this.el.addEventListener('pressedended', function (event) {
 		console.log(event)
 		// should ignore that if we entered XR recently
-                        if (!primaryPinchStarted && wristShortcut.match(prefix)) interpretJXR("jxr toggleShowCube()")
+                        if (!primaryPinchStarted && wristShortcut.match(prefix)) interpretJXR(otherWristShortcut)
                         // if (!primaryPinchStarted && wristShortcut.match(prefix)) interpretJXR("jxr toggleShowFile('manuscript.txt')")
 				// FIXME should toggle the display of manuscript
 		// seems to happen also when entering VR

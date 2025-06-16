@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <script src="https://fabien.benetou.fr/pub/home/future_of_text_demo/engine/dependencies/webdav.js"></script>
+    <link rel="stylesheet" href="style.css">
   </head>
   <body>
 <button onclick="save()">save</button>
@@ -34,7 +35,8 @@ function save(){
 	if ( uu ) newContent.content.push( uu )
 	let filename = "demos_saved_"+Date.now()+".json"
 	saveJSONToWebDAV( filename, newContent )
-	let url = webdavURL+subdirWebDAV+filename
+	let url = "https://companion.benetou.fr/demos_example.html?filename="+filename
+	// let url = webdavURL+subdirWebDAV+filename
 	window.open(url, '_blank')
 }
 
@@ -102,7 +104,8 @@ ideas :
 </h3>
 
 <ul>
-<li>code links, e.g. "code":["https://git.benetou.fr/utopiah/text-code-xr-engine/src/branch/master/index.html#L129", "https://git.benetou.fr/utopiah/text-code-xr-engine/src/branch/master/index.html#L1375-L1408"]
+<li>remove items (to split into N demos)
+<li>update code link to proper repository, i.e. https://git.benetou.fr/utopiah/spasca-fot-sloan-q1
 <li>better integration with viewer (e.g. side by side view)
 <li>in XR mode
 <li>listing of past saved demo queues
@@ -117,6 +120,7 @@ done :
 <li>linked from viewer
 <li>re-order
 <li>test output https://companion.benetou.fr/demos_saved_1742539103750.json
+<li>open directly in viewer, e.g. https://companion.benetou.fr/demos_example.html?filename=demos_saved_1742882525475.json
 </ul>
 
   </body>
